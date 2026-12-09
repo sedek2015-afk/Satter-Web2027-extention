@@ -1,0 +1,245 @@
+{
+ "women_balanced": {
+  "images_done": 9,
+  "images_total": 9,
+  "images": [
+   {
+    "name": "01_couple_embracing_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "02_camper_van_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "03_classic_car_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "04_embrace_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "05_selfie_bed_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "06_senior_laptop_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "07_farm_wm.jpg",
+    "replaced": false,
+    "whole": false
+   },
+   {
+    "name": "08_red_headscarf_w.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "09_thar_desert_w.jpg",
+    "replaced": true,
+    "whole": false
+   }
+  ],
+  "video_whole_after_seek": [
+   false,
+   false
+  ],
+  "seconds": 62
+ },
+ "backend": "🐢 WASM (CPU)",
+ "women_strict": {
+  "images_done": 9,
+  "images_total": 9,
+  "images": [
+   {
+    "name": "01_couple_embracing_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "02_camper_van_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "03_classic_car_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "04_embrace_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "05_selfie_bed_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "06_senior_laptop_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "07_farm_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "08_red_headscarf_w.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "09_thar_desert_w.jpg",
+    "replaced": true,
+    "whole": false
+   }
+  ],
+  "video_whole_after_seek": [
+   false,
+   false
+  ],
+  "seconds": 66
+ },
+ "men": {
+  "images_done": 9,
+  "images_total": 9,
+  "images": [
+   {
+    "name": "01_couple_embracing_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "02_camper_van_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "03_classic_car_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "04_embrace_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "05_selfie_bed_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "06_senior_laptop_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "07_farm_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "08_red_headscarf_w.jpg",
+    "replaced": false,
+    "whole": false
+   },
+   {
+    "name": "09_thar_desert_w.jpg",
+    "replaced": false,
+    "whole": false
+   }
+  ],
+  "video_whole_after_seek": [
+   false,
+   false
+  ],
+  "seconds": 63
+ },
+ "women_pixel_face": {
+  "images_done": 9,
+  "images_total": 9,
+  "images": [
+   {
+    "name": "01_couple_embracing_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "02_camper_van_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "03_classic_car_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "04_embrace_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "05_selfie_bed_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "06_senior_laptop_wm.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "07_farm_wm.jpg",
+    "replaced": false,
+    "whole": false
+   },
+   {
+    "name": "08_red_headscarf_w.jpg",
+    "replaced": true,
+    "whole": false
+   },
+   {
+    "name": "09_thar_desert_w.jpg",
+    "replaced": true,
+    "whole": false
+   }
+  ],
+  "video_whole_after_seek": [
+   false,
+   false
+  ],
+  "seconds": 54
+ },
+ "summary": {
+  "women_balanced": [
+   8,
+   9
+  ],
+  "women_strict": [
+   9,
+   9
+  ],
+  "men_hit_photos_with_men": [
+   7,
+   7
+  ],
+  "men_false_alarm_women_only": [
+   0,
+   2
+  ]
+ }
+}
