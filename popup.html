@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<!-- قفل كلمة السر -->
+<section id="lock" class="lock" hidden>
+  <div class="lock-card">
+    <div class="logo big"><svg viewBox="0 0 48 48"><use href="#shield"/></svg></div>
+    <h2>الإعدادات مقفلة</h2>
+    <p>أدخل الرمز السري لتعديل إعدادات ستر</p>
+    <input id="pinIn" type="password" inputmode="numeric" maxlength="12" placeholder="••••" autocomplete="off">
+    <button id="unlock" class="btn primary">فتح</button>
+    <div id="pinErr" class="err" hidden>رمز غير صحيح</div>
+  </div>
+</section>
+
+<main id="app">
+  <header class="top">
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 48 48"><use href="#shield"/></svg></div>
+      <div>
+        <h1>ستر</h1>
+        <span class="sub">إخفاء ذكي على جهازك</span>
+      </div>
+    </div>
+    <label class="power" title="تشغيل / إيقاف (Alt+Shift+B)">
+      <input type="checkbox" id="enabled"><span></span>
+    </label>
+  </header>
+
+  <div class="strip">
+    <div class="stat"><b id="count">0</b><span>عنصر مخفي في هذه الصفحة</span></div>
+    <div class="chips">
+      <span id="backend" class="chip">…</span>
+    </div>
+  </div>
+
+  <button id="siteBtn" class="site"><span class="dot"></span><span id="siteTxt">مفعّل على هذا الموقع</span></button>
+
+  <!-- الأهداف -->
+  <section class="card">
+    <h3><span class="ic">🎯</span>ماذا تريد إخفاءه؟</h3>
+    <div class="group-title">الأشخاص</div>
+    <div class="chipset" data-group="people">
+      <label class="pick"><input type="checkbox" data-t="women"><span>👩 النساء</span></label>
+      <label class="pick"><input type="checkbox" data-t="men"><span>👨 الرجال</span></label>
+    </div>
+    <div class="group-title">العري الظاهر على الأشخاص</div>
+    <div class="chipset">
+      <label class="pick danger"><input type="checkbox" data-t="nsfwExplicit"><span>🔞 العري الصريح</span></label>
+      <label class="pick warn"><input type="checkbox" data-t="nsfwSuggestive"><span>⚠️ المحتوى الإيحائي</span></label>
+    </div>
+  </section>
+
+  <!-- طريقة الإخفاء -->
+  <section class="card">
+    <h3><span class="ic">🧩</span>نطاق الإخفاء</h3>
+    <div class="modes">
+      <label class="mode"><input type="radio" name="mode" value="shape">
+        <div class="mthumb"><svg viewBox="0 0 80 52"><rect width="80" height="52" rx="6" class="bg"/><path class="fig fx" d="M40 10a7 7 0 1 1 0 14a7 7 0 1 1 0-14zM27 46c0-10 6-17 13-17s13 7 13 17z"/></svg></div>
+        <b>الجسم</b><small>على حدود الشخص</small></label>
+      <label class="mode"><input type="radio" name="mode" value="face">
+        <div class="mthumb"><svg viewBox="0 0 80 52"><rect width="80" height="52" rx="6" class="bg"/><path class="fig" d="M27 46c0-10 6-17 13-17s13 7 13 17z"/><circle class="fig fx" cx="40" cy="17" r="8"/></svg></div>
+        <b>الوجه فقط</b><small>أخف وأسرع</small></label>
+      <label class="mode"><input type="radio" name="mode" value="whole">
+        <div class="mthumb"><svg viewBox="0 0 80 52"><rect width="80" height="52" rx="6" class="bg fx"/><path class="fig fx" d="M40 10a7 7 0 1 1 0 14a7 7 0 1 1 0-14zM27 46c0-10 6-17 13-17s13 7 13 17z"/></svg></div>
+        <b>الصورة كاملة</b><small>عند وجود هدف</small></label>
+    </div>
+  </section>
+
+  <!-- الأسلوب -->
+  <section class="card">
+    <h3><span class="ic">🎨</span>الأسلوب</h3>
+    <div class="style-row">
+      <div class="seg" id="style">
+        <button data-v="blur">ضبابي</button>
+        <button data-v="pixel">بكسلة</button>
+        <button data-v="solid">لون مصمت</button>
+      </div>
+      <input type="color" id="solidColor" title="لون التغطية">
+    </div>
+    <div class="preview-wrap">
+      <canvas id="preview" width="300" height="120"></canvas>
+      <div class="pv-side">
+        <div class="row"><span>الشدة</span><b id="intensityV">60%</b></div>
+        <input type="range" id="intensity" min="5" max="100">
+        <label class="tog"><input type="checkbox" id="grayscale"><span></span>أبيض وأسود</label>
+      </div>
+    </div>
+  </section>
+
+  <!-- الصرامة -->
+  <section class="card">
+    <h3><span class="ic">🛡️</span>الصرامة <b id="strictV" class="pill">متوازن</b></h3>
+    <input type="range" id="strictness" min="0" max="100" class="strict">
+    <div class="ticks"><span>متساهل</span><span>متوازن</span><span>صارم</span></div>
+    <p class="hint" id="strictHint"></p>
+  </section>
+
+  <!-- الوسائط -->
+  <section class="card">
+    <h3><span class="ic">🖼️</span>الوسائط</h3>
+    <div class="grid2">
+      <label class="tile"><input type="checkbox" id="mImages"><span><i>🖼️</i>الصور</span></label>
+      <label class="tile"><input type="checkbox" id="mVideos"><span><i>🎬</i>الفيديو</span></label>
+    </div>
+  </section>
+
+  <!-- متقدم -->
+  <details class="card adv">
+    <summary><span class="ic">⚙️</span>إعدادات متقدمة</summary>
+    <label class="tog line"><input type="checkbox" id="preBlur"><span></span>إخفاء الوسائط مؤقتًا حتى يتم تحليلها</label>
+    <label class="tog line"><input type="checkbox" id="altReveal"><span></span>Alt + نقرة لإظهار أو إخفاء عنصر</label>
+    <div class="row line"><span>تجاهل الصور الأصغر من</span><span><input type="number" id="minSize" min="16" max="600" step="8"> px</span></div>
+    <div class="row line"><span>معدل تحليل الفيديو</span><span><input type="range" id="videoFps" min="2" max="15"> <b id="fpsV"></b></span></div>
+    <div class="sites">
+      <div class="row"><span>المواقع المعطّلة</span><span class="muted" id="sitesCount"></span></div>
+      <div id="sitesList"></div>
+    </div>
+    <div class="pinbox">
+      <div class="row"><span>🔒 قفل الإعدادات برمز سري</span></div>
+      <div class="row gap"><input id="pinNew" type="password" inputmode="numeric" maxlength="12" placeholder="رمز جديد">
+        <button id="pinSet" class="btn">حفظ</button><button id="pinClear" class="btn ghost">إزالة</button></div>
+      <small class="muted" id="pinState"></small>
+    </div>
+    <button id="reset" class="btn ghost wide">استعادة الإعدادات الافتراضية</button>
+  </details>
+
+  <footer>كل التحليل يتم على جهازك — لا تُرسل أي صورة لأي خادم</footer>
+</main>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient>
+    <symbol id="shield" viewBox="0 0 48 48">
+      <path d="M24 3l17 6v13c0 11-7.3 19.4-17 23C14.3 41.4 7 33 7 22V9z" fill="url(#g1)"/>
+      <path d="M13 24c3-5 7-7.5 11-7.5S32 19 35 24c-3 5-7 7.5-11 7.5S16 29 13 24z" fill="#0b1220" opacity=".85"/>
+      <circle cx="24" cy="24" r="3.6" fill="#a7f3d0"/>
+      <path d="M12 33L36 15" stroke="#0b1220" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+<script src="defaults.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

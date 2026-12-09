@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "ستر — Satter Smart Blur",
+  "short_name": "Satr",
+  "version": "1.0.0",
+  "description": "يبلّر النساء أو الرجال (والعري) في الصور والفيديو — ذكاء اصطناعي على جهازك عبر WebGPU.",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_popup": "popup.html", "default_title": "ستر" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["storage", "offscreen", "activeTab", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "content_scripts": [{
+    "matches": ["<all_urls>"],
+    "js": ["defaults.js", "content.js"],
+    "css": ["content.css"],
+    "run_at": "document_start",
+    "all_frames": true,
+    "match_about_blank": true
+  }],
+  "commands": {
+    "toggle": { "suggested_key": { "default": "Alt+Shift+B" }, "description": "تشغيل/إيقاف ستر" }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "minimum_chrome_version": "116"
+}
