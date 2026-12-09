@@ -20,8 +20,9 @@ PRESETS = {
 async def run_preset(p, name, override, report):
     prof = f"/tmp/satter-prof-{name}"
     subprocess.run(["rm", "-rf", prof])
-    ctx = await p.chromium.launch_persistent_context(prof, headless=True, viewport={"width": 1400, "height": 1000},
-        args=[f"--disable-extensions-except={ROOT}", f"--load-extension={ROOT}", "--headless=new",
+    # channel="chromium": full Chromium in new headless mode (the default headless shell can't load extensions)
+    ctx = await p.chromium.launch_persistent_context(prof, headless=True, channel="chromium", viewport={"width": 1400, "height": 1000},
+        args=[f"--disable-extensions-except={ROOT}", f"--load-extension={ROOT}",
               "--autoplay-policy=no-user-gesture-required", "--enable-unsafe-webgpu"])
     sw = ctx.service_workers[0] if ctx.service_workers else await ctx.wait_for_event("serviceworker", timeout=30000)
     eid = sw.url.split("/")[2]
