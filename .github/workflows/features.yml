@@ -25,7 +25,7 @@ jobs:
           pip install -q playwright rangehttpserver
           python -m playwright install --with-deps chromium
           sudo apt-get install -y -qq ffmpeg > /dev/null
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install -q onnx onnx2torch onnxruntime opencv-python-headless numpy
 
       - name: Fetch test media from the internet (Wikimedia Commons)
