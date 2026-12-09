@@ -235,9 +235,10 @@ async function analyze(bmp, s, isVideo) {
         if (fx < x1 || fx > x2 || fy < y1 || fy > y1 + (y2 - y1) * 0.6) continue;
         const m = maskAt(d, fx, fy);
         if (m > bestM) { bestM = m; best = d; }
-        const a = (x2 - x1) * (y2 - y1); if (a < area) { area = a; byBox = d; }
+        // احتياط بالصندوق فقط إذا كان القناع يصل إلى الوجه ولو قليلًا؛ وإلا فالوجه ليس لهذا الشخص
+        const a = (x2 - x1) * (y2 - y1); if (m > 0.1 && a < area) { area = a; byBox = d; }
       }
-      best = best || byBox;
+      best = best || byBox;   // لا مالك ⇒ وجه بلا جسم (يُخفى وحده إذا كانت ثقة الجنس عالية)
       if (best) { used.add(fi); (votes.get(best) || votes.set(best, []).get(best)).push(f); }
     });
     for (const d of yolo.dets) {

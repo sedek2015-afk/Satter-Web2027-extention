@@ -33,7 +33,7 @@ async def run_preset(p, name, override, report):
     page = await ctx.new_page()
     await page.goto("http://localhost:8765/index.html")
     t0 = time.time(); n = 0; total = await page.evaluate("document.images.length")
-    while time.time() - t0 < 240:
+    while time.time() - t0 < 600:   # CI has no GPU: WASM on a shared CPU is slow
         n = await page.evaluate("document.querySelectorAll('img[data-satr-ok]').length")
         if n >= total: break
         await asyncio.sleep(2)
