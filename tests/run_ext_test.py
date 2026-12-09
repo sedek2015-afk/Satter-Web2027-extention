@@ -23,7 +23,7 @@ async def run_preset(p, name, override, report):
     # channel="chromium": full Chromium in new headless mode (the default headless shell can't load extensions)
     ctx = await p.chromium.launch_persistent_context(prof, headless=True, channel="chromium", viewport={"width": 1400, "height": 1000},
         args=[f"--disable-extensions-except={ROOT}", f"--load-extension={ROOT}",
-              "--autoplay-policy=no-user-gesture-required", "--enable-unsafe-webgpu"])
+              "--autoplay-policy=no-user-gesture-required"])   # no GPU on CI: WASM is faster than software WebGPU
     sw = ctx.service_workers[0] if ctx.service_workers else await ctx.wait_for_event("serviceworker", timeout=30000)
     eid = sw.url.split("/")[2]
     pop = await ctx.new_page()
@@ -33,7 +33,7 @@ async def run_preset(p, name, override, report):
     page = await ctx.new_page()
     await page.goto("http://localhost:8765/index.html")
     t0 = time.time(); n = 0; total = await page.evaluate("document.images.length")
-    while time.time() - t0 < 300:
+    while time.time() - t0 < 240:
         n = await page.evaluate("document.querySelectorAll('img[data-satr-ok]').length")
         if n >= total: break
         await asyncio.sleep(2)
@@ -74,10 +74,25 @@ async def main():
                 await run_preset(p, name, o, report)
     finally:
         srv.terminate()
+    # ground truth from file names: _wm = women and men in the photo, _w = women only
+    def hit(preset, cond):
+        imgs = report.get(preset, {}).get("images", [])
+        sel = [i for i in imgs if cond(i["name"])]
+        return sum(1 for i in sel if i["replaced"] or i["whole"]), len(sel)
+    allp = lambda n: True
+    wm = lambda n: n.rsplit(".", 1)[0].endswith("_wm")
+    w = lambda n: n.rsplit(".", 1)[0].endswith("_w")
+    summary = {
+        "women_balanced": hit("women_balanced", allp),
+        "women_strict": hit("women_strict", allp),
+        "men_hit_photos_with_men": hit("men", wm),
+        "men_false_alarm_women_only": hit("men", w),
+    }
+    report["summary"] = summary
     json.dump(report, open(f"{OUT}/report.json", "w"), ensure_ascii=False, indent=1)
-    wb = report.get("women_balanced", {})
-    replaced = sum(1 for i in wb.get("images", []) if i["replaced"] or i["whole"])
-    print(f"balanced: hidden in {replaced}/{wb.get('images_total')} photos")
-    sys.exit(0 if wb.get("images_total") and replaced >= 0.8 * wb["images_total"] else 1)
+    for k, (a, b) in summary.items(): print(f"{k}: {a}/{b}")
+    wb, nb = summary["women_balanced"]; ws, ns = summary["women_strict"]; mh, nm = summary["men_hit_photos_with_men"]
+    ok = nb and wb >= 0.8 * nb and ws == ns and mh >= 0.7 * nm
+    sys.exit(0 if ok else 1)
 
 asyncio.run(main())

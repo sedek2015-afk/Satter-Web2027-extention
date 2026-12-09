@@ -219,15 +219,25 @@ async function analyze(bmp, s, isVideo) {
     const persons = yolo.dets;
     // ربط كل وجه بالشخص الذي يحتويه (الثلث العلوي من الصندوق، أصغر مساحة)
     const votes = new Map(), used = new Set();
+    // قيمة قناع الشخص عند نقطة من الصورة الأصلية
+    const { dx, dy, r } = yolo.lb;
+    const maskAt = (d, x, y) => {
+      const px = Math.floor((x * r + dx) / 4), py = Math.floor((y * r + dy) / 4);
+      return px >= 0 && py >= 0 && px < 160 && py < 160 ? d.mask[py * 160 + px] : 0;
+    };
+    // ربط الوجه بصاحبه: الشخص الذي يغطي قناعُه مركز الوجه (وليس مجرد صندوقه).
+    // عند العناق يقع رأس المرأة داخل صندوق الرجل؛ القناع يفرّق بينهما.
     faces.forEach((f, fi) => {
       const fx = (f.box[0] + f.box[2]) / 2, fy = (f.box[1] + f.box[3]) / 2;
-      let best = null, area = Infinity;
+      let best = null, bestM = 0.3, area = Infinity, byBox = null;
       for (const d of persons) {
         const [x1, y1, x2, y2] = d.obox;
-        if (fx >= x1 && fx <= x2 && fy >= y1 && fy <= y1 + (y2 - y1) * 0.5) {
-          const a = (x2 - x1) * (y2 - y1); if (a < area) { area = a; best = d; }
-        }
+        if (fx < x1 || fx > x2 || fy < y1 || fy > y1 + (y2 - y1) * 0.6) continue;
+        const m = maskAt(d, fx, fy);
+        if (m > bestM) { bestM = m; best = d; }
+        const a = (x2 - x1) * (y2 - y1); if (a < area) { area = a; byBox = d; }
       }
+      best = best || byBox;
       if (best) { used.add(fi); (votes.get(best) || votes.set(best, []).get(best)).push(f); }
     });
     for (const d of yolo.dets) {
