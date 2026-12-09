@@ -23,10 +23,18 @@ import argparse, datetime, json, os, random, sys
 import cv2, numpy as np, onnx, onnxruntime as ort, torch, torch.nn.functional as F
 from onnx2torch import convert
 
+def _find_model(name):
+    """The model shipped with the project: models/ (browser extension) or app/src/main/assets/models/ (Android)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for d in (os.path.join(here, "..", "models"), os.path.join(here, "..", "app", "src", "main", "assets", "models")):
+        if os.path.exists(os.path.join(d, name)):
+            return os.path.join(d, name)
+    return os.path.join(here, "..", "models", name)
+
 ap = argparse.ArgumentParser()
 ap.add_argument("data")
 ap.add_argument("--out", default="genderage_tuned.onnx")
-ap.add_argument("--base", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "models", "genderage.onnx"))
+ap.add_argument("--base", default=_find_model("genderage.onnx"))
 ap.add_argument("--name", default=None)
 ap.add_argument("--epochs", type=int, default=25)
 ap.add_argument("--lr", type=float, default=1e-4)

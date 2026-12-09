@@ -10,9 +10,17 @@ Usage: python satter_prepare.py photos out [--face-model ../models/det_500m.onnx
 import argparse, os, sys, cv2
 from satter_align import FaceDetector, align
 
+def _find_model(name):
+    """The model shipped with the project: models/ (browser extension) or app/src/main/assets/models/ (Android)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for d in (os.path.join(here, "..", "models"), os.path.join(here, "..", "app", "src", "main", "assets", "models")):
+        if os.path.exists(os.path.join(d, name)):
+            return os.path.join(d, name)
+    return os.path.join(here, "..", "models", name)
+
 ap = argparse.ArgumentParser()
 ap.add_argument("src"); ap.add_argument("out")
-ap.add_argument("--face-model", default=os.path.join(os.path.dirname(__file__), "..", "models", "det_500m.onnx"))
+ap.add_argument("--face-model", default=_find_model("det_500m.onnx"))
 ap.add_argument("--all-faces", action="store_true")
 a = ap.parse_args()
 det = FaceDetector(a.face_model)
