@@ -1,0 +1,61 @@
+{
+ "checks": {
+  "capture_image": {
+   "ok": true,
+   "detail": "http://localhost:8765/index.html"
+  },
+  "capture_video_frame": {
+   "ok": true,
+   "detail": "http://localhost:8765/index.html @5.1s"
+  },
+  "label_saved_faces": {
+   "ok": true,
+   "detail": "16 faces from 9 photos"
+  },
+  "dataset_counts": {
+   "ok": true,
+   "detail": "women=9 men=7"
+  },
+  "zip_export": {
+   "ok": true,
+   "detail": "16 crops"
+  },
+  "train": {
+   "ok": true,
+   "detail": "5s"
+  },
+  "import_tuned": {
+   "ok": true,
+   "detail": "تم استيراد «مدرَّب على صور الاختبار» إلى خانة «تقدير الجنس». اختره من القائمة أدناه."
+  },
+  "select_tuned": {
+   "ok": true,
+   "detail": "user:f57cdd4a-a39d-4dbc-9d93-06c9abec6b08"
+  },
+  "reject_wrong_slot": {
+   "ok": true,
+   "detail": "لم يُقبل النموذج: شكل مخرجات النموذج لا يناسب خانة «face»"
+  },
+  "engine_uses_tuned": {
+   "ok": true,
+   "detail": "9/9 photos processed, backend WASM (CPU)"
+  }
+ },
+ "trained_model": {
+  "satter_model": 1,
+  "slot": "gender",
+  "name": "مدرَّب على صور الاختبار",
+  "base": "genderage.onnx",
+  "created": "2026-12-09T14:10:28",
+  "samples": {
+   "woman": 9,
+   "man": 7
+  },
+  "validation": {
+   "held_out": true,
+   "n": 3,
+   "acc_before": 0.6667,
+   "acc_after": 0.6667
+  }
+ }
+}

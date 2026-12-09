@@ -1,0 +1,17 @@
+{
+ "satter_model": 1,
+ "slot": "gender",
+ "name": "مدرَّب على صور الاختبار",
+ "base": "genderage.onnx",
+ "created": "2026-12-09T14:10:28",
+ "samples": {
+  "woman": 9,
+  "man": 7
+ },
+ "validation": {
+  "held_out": true,
+  "n": 3,
+  "acc_before": 0.6667,
+  "acc_after": 0.6667
+ }
+}
