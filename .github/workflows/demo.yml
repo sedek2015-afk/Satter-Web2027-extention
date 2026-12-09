@@ -1,0 +1,41 @@
+name: Demo video
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["docs/demo-src/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install Playwright Chromium, ffmpeg, Arabic fonts
+        run: |
+          pip install -q playwright rangehttpserver
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y -qq ffmpeg fonts-noto-core > /dev/null
+      - name: Fetch demo media (Wikimedia Commons) + people clip
+        run: |
+          python3 tests/fetch_media.py site --only-images
+          bash docs/demo-src/make_people_clip.sh site site/v0_people.webm
+          python3 tests/make_site.py site
+      - name: Record
+        run: python3 docs/demo-src/record_web_demo.py "$PWD" site rec
+      - name: Compose MP4 + GIF
+        run: |
+          python3 docs/demo-src/make_plan_web.py rec docs/demo-src/cards docs/demo/satter-web-demo
+          python3 docs/demo-src/compose.py rec/plan.json
+      - name: Commit the demo
+        run: |
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          git add docs/demo/satter-web-demo.mp4 docs/demo/satter-web-demo.gif
+          git commit -m "Demo video [skip ci]" || exit 0
+          git pull --rebase origin main && git push origin HEAD:main
