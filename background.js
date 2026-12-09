@@ -48,5 +48,25 @@ chrome.commands && chrome.commands.onCommand.addListener(async (cmd) => {
   await chrome.storage.local.set({ satr: s });
 });
 
-chrome.runtime.onInstalled.addListener(() => ensureEngine());
-chrome.runtime.onStartup && chrome.runtime.onStartup.addListener(() => ensureEngine());
+// ------------------------------------------------------------------ right-click: add to training data
+function setupMenus() {
+  if (!chrome.contextMenus) return;
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({ id: "satter-train", title: "ستر: أضف إلى بيانات التدريب (حدّد النساء والرجال)", contexts: ["image", "video"] });
+    chrome.contextMenus.create({ id: "satter-models", title: "ستر: النماذج والتدريب", contexts: ["action"] });
+  });
+}
+chrome.contextMenus && chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (info.menuItemId === "satter-models") { chrome.runtime.openOptionsPage(); return; }
+  if (info.menuItemId !== "satter-train" || !tab) return;
+  let item = null;
+  try { item = await chrome.tabs.sendMessage(tab.id, { type: "satterCapture" }, { frameId: info.frameId || 0 }); } catch (_) {}
+  if ((!item || !item.ok) && info.srcUrl && /^https?:/i.test(info.srcUrl) && info.mediaType === "image")
+    item = { ok: true, url: info.srcUrl, source: info.srcUrl };
+  const key = "label_" + Date.now();
+  await chrome.storage.session.set({ [key]: item && item.ok ? [item] : [{ ok: false, error: (item && item.error) || "تعذّر الالتقاط" }] });
+  chrome.tabs.create({ url: chrome.runtime.getURL("label.html?k=" + key) });
+});
+
+chrome.runtime.onInstalled.addListener(() => { ensureEngine(); setupMenus(); });
+chrome.runtime.onStartup && chrome.runtime.onStartup.addListener(() => { ensureEngine(); setupMenus(); });

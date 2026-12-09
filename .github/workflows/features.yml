@@ -1,0 +1,56 @@
+name: Models + training test (capture → label → export → train → import)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "README.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  features:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright Chromium + trainer (CPU torch)
+        run: |
+          pip install -q playwright rangehttpserver
+          python -m playwright install --with-deps chromium
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q onnx onnx2torch onnxruntime opencv-python-headless numpy
+
+      - name: Fetch test media from the internet (Wikimedia Commons)
+        run: |
+          python3 tests/fetch_media.py site
+          python3 tests/make_site.py site
+
+      - name: Run the features test
+        run: python3 tests/run_features_test.py site out
+
+      - name: Publish results to branch ci-features
+        if: always()
+        run: |
+          mkdir -p pub && cp -r out/. pub/ 2>/dev/null || true
+          cp site/ATTRIBUTION.md pub/ 2>/dev/null || true
+          cd pub && git init -q -b ci-features && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Features test for ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-features
+
+      - name: Update README screenshots (internet media only)
+        if: success()
+        run: |
+          cp out/2_label.png docs/features/label.png
+          cp out/3_data.png docs/features/data.png
+          cp out/4_models_tuned.png docs/features/models.png
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          git add docs/features
+          git commit -m "Feature screenshots [skip ci]" || exit 0
+          git pull --rebase origin main && git push origin HEAD:main

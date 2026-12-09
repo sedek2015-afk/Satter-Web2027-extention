@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><title>ستر — تحديد الوجوه للتدريب</title><link rel="stylesheet" href="pages.css"></head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><img src="icons/128.png" alt=""></div>
+    <div><h1>حدّد كل وجه: امرأة أم رجل؟</h1>
+      <div class="sub">التصنيف المقترح من النموذج الحالي؛ صحّح الخطأ ثم احفظ. الوجوه المحفوظة تذهب إلى «بيانات التدريب».</div></div>
+    <span id="pos" class="badge" style="margin-inline-start:auto"></span>
+  </header>
+  <div id="msg"></div>
+  <div class="card" style="text-align:center"><div id="stage" class="stage"></div></div>
+  <div class="row">
+    <button id="allW" class="btn">الكل نساء</button><button id="allM" class="btn">الكل رجال</button>
+    <span style="flex:1"></span>
+    <button id="skip" class="btn">تخطٍّ</button>
+    <button id="save" class="btn primary">💾 حفظ</button>
+  </div>
+  <div id="faces" class="faces"></div>
+  <p class="muted">لا يُحفظ إلا مقطع الوجه (96×96) في متصفحك. الصورة الأصلية لا تُخزَّن ولا تُرسل.</p>
+</div>
+<script src="defaults.js"></script>
+<script type="module" src="label.js"></script>
+</body>
+</html>

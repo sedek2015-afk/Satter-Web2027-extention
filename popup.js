@@ -122,6 +122,7 @@ function bind() {
     S.pinHash = await sha256(v); $("#pinNew").value = ""; save(); render();
   };
   $("#pinClear").onclick = () => { S.pinHash = ""; save(); render(); };
+  $("#modelsBtn").onclick = () => chrome.runtime.openOptionsPage();
   $("#reset").onclick = () => { const pin = S.pinHash; S = satrMerge(SATR_DEFAULTS, { pinHash: pin }); save(); render(); };
 }
 

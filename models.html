@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><title>ستر — النماذج والتدريب</title><link rel="stylesheet" href="pages.css"></head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><img src="icons/128.png" alt=""></div>
+    <div><h1>النماذج والتدريب</h1><div class="sub">اختر النموذج لكل مهمة، واجمع الصور التي أخطأ فيها ستر، ودرّب نموذجك واستورده</div></div>
+    <span id="backend" class="badge" style="margin-inline-start:auto">…</span>
+  </header>
+
+  <nav class="tabs">
+    <button data-tab="models" class="on">🧠 النماذج</button>
+    <button data-tab="data">📁 بيانات التدريب <span id="dataCount" class="badge">0</span></button>
+    <button data-tab="howto">🛠️ كيف تدرّب نموذجك</button>
+  </nav>
+
+  <!-- ===================== models -->
+  <section id="tab-models" class="tab on">
+    <div class="card">
+      <div class="row">
+        <div class="grow" style="flex:1">
+          <h2>📥 استيراد نموذج</h2>
+          <div class="hint">ملف <code>.onnx</code> — مثلًا نموذج الجنس الذي درّبته بأداة <code>satter_train.py</code>. يُفحص قبل قبوله ويظهر ضمن خيارات خانته.</div>
+        </div>
+        <select id="impSlot">
+          <option value="auto">الخانة: تلقائي من الملف</option>
+          <option value="gender">تقدير الجنس</option><option value="person">كشف الأشخاص</option>
+          <option value="face">كشف الوجوه</option><option value="nudity">كشف العري</option>
+        </select>
+        <label class="btn primary">اختر ملف ONNX<input id="impFile" type="file" accept=".onnx" hidden></label>
+      </div>
+      <div id="impMsg"></div>
+    </div>
+    <div id="slots"></div>
+    <p class="muted">النماذج الأدق تُنزَّل مرة واحدة من مستودع المشروع على GitHub وتُحفظ داخل المتصفح. لا تُرسل أي صورة — يُنزَّل ملف النموذج فقط.</p>
+  </section>
+
+  <!-- ===================== data -->
+  <section id="tab-data" class="tab">
+    <div class="card">
+      <h2>📁 بيانات التدريب</h2>
+      <div class="hint">كل وجه هنا صورة 96×96 بنفس المحاذاة التي يستخدمها المحرك. اضغط على وجه لتبديل تصنيفه، أو × لحذفه.</div>
+      <div class="row">
+        <span class="stat"><b id="nWomen">0</b><span class="muted">امرأة</span></span>
+        <span class="stat"><b id="nMen">0</b><span class="muted">رجل</span></span>
+        <span style="flex:1"></span>
+        <label class="btn">➕ أضف صورًا من جهازك<input id="addFiles" type="file" accept="image/*" multiple hidden></label>
+        <button id="exportZip" class="btn primary">⬇️ تصدير كمجلد (ZIP)</button>
+        <button id="clearAll" class="btn danger">مسح الكل</button>
+      </div>
+      <div class="msg">طريقة الالتقاط الأسرع: على أي صورة أو فيديو في أي موقع ← زر الفأرة الأيمن ← <b>«ستر: أضف إلى بيانات التدريب»</b> ← حدّد لكل وجه: امرأة أو رجل.</div>
+      <div id="grid" class="grid"></div>
+    </div>
+  </section>
+
+  <!-- ===================== how-to -->
+  <section id="tab-howto" class="tab">
+    <div class="card">
+      <h2>🛠️ درّب نموذج الجنس على بياناتك</h2>
+      <div class="hint">التدريب يتم على جهاز الكمبيوتر (المعالج يكفي؛ مئات الوجوه تُدرَّب في أقل من دقيقة). صورك لا تُرفع لأي مكان.</div>
+      <ol class="steps">
+        <li><b>اجمع الأخطاء:</b> زر الفأرة الأيمن على الصور/الفيديو التي أخطأ فيها ستر ← حدّد النساء والرجال. اجمع الوجوه الصحيحة أيضًا (نساء ورجال) وليس الأخطاء فقط — كلما زادت البيانات وتنوعت كان أفضل (ابدأ بـ 100+ لكل فئة).</li>
+        <li><b>صدّر المجلد:</b> تبويب «بيانات التدريب» ← «تصدير كمجلد (ZIP)» ← فك الضغط. ستجد <code>faces/woman</code> و <code>faces/man</code>.</li>
+        <li><b>ثبّت أداة التدريب</b> (مرة واحدة) من مجلد <code>trainer/</code> في المستودع:
+          <pre>pip install -r trainer/requirements.txt</pre></li>
+        <li><b>درّب:</b>
+          <pre>python trainer/satter_train.py satter-dataset --out my_gender.onnx --name "نموذجي"</pre>
+          تطبع الأداة الدقة <b>قبل</b> و<b>بعد</b> على 20% من الوجوه محجوزة للاختبار، وتكتب ملف ONNX يحمل هذه المعلومات.</li>
+        <li><b>استورد:</b> تبويب «النماذج» ← «اختر ملف ONNX» ← يظهر تحت «تقدير الجنس» ← اختره.</li>
+        <li><b>لديك مجلد صور عادي؟</b> ضع صور النساء في <code>photos/woman</code> والرجال في <code>photos/man</code> ثم:
+          <pre>python trainer/satter_prepare.py photos satter-dataset</pre>
+          فيقص الوجه الرئيسي في كل صورة بنفس المحاذاة.</li>
+      </ol>
+    </div>
+  </section>
+</div>
+<script src="defaults.js"></script>
+<script type="module" src="models.js"></script>
+</body>
+</html>

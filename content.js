@@ -34,7 +34,7 @@
   async function applySettings() {
     S = await satrLoad();
     active = S.enabled && !siteDisabled(S) && anyTarget(S);
-    skey = JSON.stringify([S.targets, S.mode, S.style, S.intensity, S.grayscale, S.solidColor, S.strictness]);
+    skey = JSON.stringify([S.targets, S.mode, S.style, S.intensity, S.grayscale, S.solidColor, S.strictness, S.models]);
     gen++;
     restoreAll();
     root.toggleAttribute("data-satr-off", !active);
@@ -339,6 +339,32 @@
       target.setAttribute("src", st.out);
     } else target.toggleAttribute("data-satr-reveal");
   }, true);
+
+  // ---------------------------------------------------------- right-click → training data
+  let lastCtx = null;
+  document.addEventListener("contextmenu", (e) => { lastCtx = e.target; }, true);
+  chrome.runtime.onMessage.addListener((msg, _s, reply) => {
+    if (!msg || msg.type !== "satterCapture") return;
+    let el = lastCtx;
+    if (el && el.tagName !== "VIDEO" && el.tagName !== "IMG") {
+      // the click may land on an overlay above the video
+      const vids = [...videos.keys()];
+      el = vids.find((v) => { const r = v.getBoundingClientRect(), c = lastCtx.getBoundingClientRect(); return c.left >= r.left - 2 && c.top >= r.top - 2 && c.right <= r.right + 2 && c.bottom <= r.bottom + 2; }) || el;
+    }
+    try {
+      if (el && el.tagName === "VIDEO") {
+        const c = document.createElement("canvas"); const sc = Math.min(1, 1600 / Math.max(el.videoWidth, el.videoHeight));
+        c.width = Math.round(el.videoWidth * sc); c.height = Math.round(el.videoHeight * sc);
+        c.getContext("2d").drawImage(el, 0, 0, c.width, c.height);
+        reply({ ok: true, dataUrl: c.toDataURL("image/jpeg", 0.92), source: location.href + " @" + el.currentTime.toFixed(1) + "s" });
+      } else if (el && el.tagName === "IMG") {
+        const st = state.get(el);
+        const url = (st && st.orig) || el.currentSrc || el.src;
+        if (/^https?:/i.test(url)) reply({ ok: true, url, source: url });
+        else { const d = dataUrlFromElement(el); reply(d ? { ok: true, dataUrl: d, source: location.href } : { ok: false, error: "تعذّر قراءة الصورة" }); }
+      } else reply({ ok: false, error: "لم يُحدَّد عنصر صورة أو فيديو" });
+    } catch (e) { reply({ ok: false, error: "الفيديو محمي (cross-origin) ولا يمكن التقاط إطاره" }); }
+  });
 
   chrome.storage.onChanged.addListener((ch) => { if (ch.satr) applySettings(); });
   applySettings();

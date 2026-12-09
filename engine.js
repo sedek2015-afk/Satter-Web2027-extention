@@ -1,6 +1,7 @@
 // محرك ستر — يعمل داخل offscreen document (Chrome/Edge) أو صفحة الخلفية (Firefox)
 // ONNX Runtime Web على WebGPU مع رجوع تلقائي إلى WASM.
 import * as ort from "./lib/ort.webgpu.bundle.min.mjs";
+import { DEFAULT_MODELS, modelBytes, onnxMetadata } from "./modeldb.mjs";
 
 ort.env.wasm.wasmPaths = chrome.runtime.getURL("lib/");
 ort.env.wasm.numThreads = 1;          // لا يوجد cross-origin isolation داخل الإضافة
@@ -27,19 +28,48 @@ async function getProviders() {
   backend = gpu ? "WebGPU" : "WASM (CPU)";
   return providers;
 }
-function session(name) {
-  if (!sessions[name]) sessions[name] = (async () => {
-    const buf = await (await fetch(chrome.runtime.getURL("models/" + name + ".onnx"))).arrayBuffer();
+// النموذج المختار لكل خانة (يأتي مع الإعدادات في كل طلب)؛ الجلسات تُحفظ حسب معرّف النموذج
+let current = { ...DEFAULT_MODELS };
+function setModels(m) {
+  const next = { ...DEFAULT_MODELS, ...(m || {}) };
+  for (const slot of Object.keys(current)) {
+    const old = current[slot];
+    if (old !== next[slot] && sessions[old]) {      // حرّر نموذجًا لم يعد مستخدمًا
+      const p = sessions[old]; delete sessions[old];
+      p.then((x) => x.release && x.release()).catch(() => {});
+    }
+  }
+  current = next;
+}
+function sessionById(id) {
+  if (!sessions[id]) sessions[id] = (async () => {
+    let buf = await modelBytes(id);
+    if (!buf) throw new Error("model not available: " + id);
     const eps = await getProviders();
     try {
       return await ort.InferenceSession.create(buf, { executionProviders: eps, graphOptimizationLevel: "all" });
     } catch (e) {
-      console.warn("[satr] fallback to wasm for", name, e);
-      backend = "WASM (CPU)";
+      console.warn("[satr] fallback to wasm for", id, e);
       return await ort.InferenceSession.create(buf, { executionProviders: ["wasm"] });
     }
   })();
-  return sessions[name];
+  sessions[id].catch(() => delete sessions[id]);
+  return sessions[id];
+}
+/** Session for a slot (person | face | gender | nudity); falls back to the built-in model if the chosen one is missing. */
+async function session(slot) {
+  try { return await sessionById(current[slot]); }
+  catch (e) {
+    console.warn("[satr] using built-in model for", slot, e);
+    return await sessionById(DEFAULT_MODELS[slot]);
+  }
+}
+function inputSize(sess, fallback) {
+  try {
+    const md = sess.inputMetadata && (sess.inputMetadata[0] || sess.inputMetadata[sess.inputNames[0]]);
+    const d = md && md.shape && md.shape[2];
+    return typeof d === "number" && d > 0 ? d : fallback;
+  } catch (_) { return fallback; }
 }
 
 // ------------------------------------------------------------------ helpers
@@ -71,15 +101,18 @@ function nms(dets, thr) {
 
 // ------------------------------------------------------------------ YOLO11-seg
 async function runYolo(bmp, classes, conf) {
-  const S = 640, W = bmp.width, H = bmp.height, r = Math.min(S / W, S / H);
+  const sess = await session("person");
+  const S = inputSize(sess, 640), W = bmp.width, H = bmp.height, r = Math.min(S / W, S / H);
   const nw = Math.round(W * r), nh = Math.round(H * r), dx = (S - nw) / 2, dy = (S - nh) / 2;
   const c = cnv(S, S), ctx = c.getContext("2d", { willReadFrequently: true });
   ctx.fillStyle = "rgb(114,114,114)"; ctx.fillRect(0, 0, S, S);
   ctx.drawImage(bmp, dx, dy, nw, nh);
   const input = new ort.Tensor("float32", toCHW(ctx.getImageData(0, 0, S, S), S, 0, 255), [1, 3, S, S]);
-  const sess = await session("yolo11n-seg");
-  const res = await sess.run({ images: input });
-  const out = res.output0.data, proto = res.output1.data, N = 8400;
+  const res = await sess.run({ [sess.inputNames[0]]: input });
+  const o0 = res[sess.outputNames[0]], o1 = res[sess.outputNames[1]];
+  // الأبعاد من النموذج نفسه (يدعم نماذج YOLO-seg مدرّبة بعدد فئات مختلف)
+  const out = o0.data, proto = o1.data, C = o0.dims[1], N = o0.dims[2], NM = o1.dims[1], P = o1.dims[2], NC = C - 4 - NM;
+  classes = classes.filter((k) => k < NC);
   let dets = [];
   for (let i = 0; i < N; i++) {
     let best = -1, bs = conf;
@@ -89,33 +122,33 @@ async function runYolo(bmp, classes, conf) {
     dets.push({ i, cls: best, score: bs, box: [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2] });
   }
   dets = nms(dets, 0.5).slice(0, 60);
-  const P = 160, PP = P * P;
+  const PP = P * P, st = S / P;
   for (const d of dets) {
-    const coef = new Float32Array(32);
-    for (let k = 0; k < 32; k++) coef[k] = out[(84 + k) * N + d.i];
+    const coef = new Float32Array(NM);
+    for (let k = 0; k < NM; k++) coef[k] = out[(4 + NC + k) * N + d.i];
     const m = new Float32Array(PP);
-    const x1 = Math.max(0, Math.floor(d.box[0] / 4)), y1 = Math.max(0, Math.floor(d.box[1] / 4));
-    const x2 = Math.min(P, Math.ceil(d.box[2] / 4)), y2 = Math.min(P, Math.ceil(d.box[3] / 4));
+    const x1 = Math.max(0, Math.floor(d.box[0] / st)), y1 = Math.max(0, Math.floor(d.box[1] / st));
+    const x2 = Math.min(P, Math.ceil(d.box[2] / st)), y2 = Math.min(P, Math.ceil(d.box[3] / st));
     for (let y = y1; y < y2; y++) for (let x = x1; x < x2; x++) {
       let s = 0; const p = y * P + x;
-      for (let k = 0; k < 32; k++) s += coef[k] * proto[k * PP + p];
+      for (let k = 0; k < NM; k++) s += coef[k] * proto[k * PP + p];
       m[p] = sigmoid(s);
     }
     d.mask = m;
     // صندوق بإحداثيات الصورة الأصلية
     d.obox = [(d.box[0] - dx) / r, (d.box[1] - dy) / r, (d.box[2] - dx) / r, (d.box[3] - dy) / r];
   }
-  return { dets, lb: { dx, dy, r, nw, nh } };
+  return { dets, lb: { dx, dy, r, nw, nh, P, st } };
 }
 
 // ------------------------------------------------------------------ SCRFD faces + genderage
-async function runFaces(bmp, thr = 0.5) {
+async function runFaces(bmp, thr = 0.5, withCrops = false) {
   const S = 640, W = bmp.width, H = bmp.height;
   const scale = Math.min(S / W, S / H), nw = Math.round(W * scale), nh = Math.round(H * scale);
   const c = cnv(S, S), ctx = c.getContext("2d", { willReadFrequently: true });
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, S, S);
   ctx.drawImage(bmp, 0, 0, nw, nh);
-  const sess = await session("det_500m");
+  const sess = await session("face");
   const input = new ort.Tensor("float32", toCHW(ctx.getImageData(0, 0, S, S), S, 127.5, 128), [1, 3, S, S]);
   const res = await sess.run({ [sess.inputNames[0]]: input });
   const outs = sess.outputNames.map((n) => res[n].data);
@@ -132,7 +165,7 @@ async function runFaces(bmp, thr = 0.5) {
   });
   faces = nms(faces, 0.4).slice(0, 30);
   if (faces.length) {
-    const ga = await session("genderage");
+    const ga = await session("gender");
     const G = 96, gc = cnv(G, G), gx = gc.getContext("2d", { willReadFrequently: true });
     for (const f of faces) {
       const [x1, y1, x2, y2] = f.box, cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
@@ -147,6 +180,7 @@ async function runFaces(bmp, thr = 0.5) {
         gx.drawImage(bmp, 0, 0);
         gx.setTransform(1, 0, 0, 1, 0, 0);
         const t = new ort.Tensor("float32", toCHW(gx.getImageData(0, 0, G, G), G, 0, 1), [1, 3, G, G]);
+        if (withCrops && flip === 1) f.crop = await toDataURL(gc, "image/png");   // نفس محاذاة التدريب
         const o = (await ga.run({ [ga.inputNames[0]]: t }))[ga.outputNames[0]].data;
         const e0 = Math.exp(o[0]), e1 = Math.exp(o[1]);
         pf += e0 / (e0 + e1) / 2;
@@ -159,13 +193,13 @@ async function runFaces(bmp, thr = 0.5) {
 
 // ------------------------------------------------------------------ NudeNet
 async function runNude(bmp, labels, thr) {
-  const S = 320, W = bmp.width, H = bmp.height, M = Math.max(W, H);
+  const sess = await session("nudity");
+  const S = inputSize(sess, 320), W = bmp.width, H = bmp.height, M = Math.max(W, H);
   const c = cnv(S, S), ctx = c.getContext("2d", { willReadFrequently: true });
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, S, S);
   ctx.drawImage(bmp, 0, 0, (W / M) * S, (H / M) * S);
-  const sess = await session("nudenet320n");
   const t = new ort.Tensor("float32", toCHW(ctx.getImageData(0, 0, S, S), S, 0, 255), [1, 3, S, S]);
-  const out = (await sess.run({ images: t }))[sess.outputNames[0]];
+  const out = (await sess.run({ [sess.inputNames[0]]: t }))[sess.outputNames[0]];
   const d = out.data, N = out.dims[2], f = M / S; let dets = [];
   for (let i = 0; i < N; i++) {
     let best = -1, bs = thr;
@@ -220,10 +254,10 @@ async function analyze(bmp, s, isVideo) {
     // ربط كل وجه بالشخص الذي يحتويه (الثلث العلوي من الصندوق، أصغر مساحة)
     const votes = new Map(), used = new Set();
     // قيمة قناع الشخص عند نقطة من الصورة الأصلية
-    const { dx, dy, r } = yolo.lb;
+    const { dx, dy, r, P: MP, st: MS } = yolo.lb;
     const maskAt = (d, x, y) => {
-      const px = Math.floor((x * r + dx) / 4), py = Math.floor((y * r + dy) / 4);
-      return px >= 0 && py >= 0 && px < 160 && py < 160 ? d.mask[py * 160 + px] : 0;
+      const px = Math.floor((x * r + dx) / MS), py = Math.floor((y * r + dy) / MS);
+      return px >= 0 && py >= 0 && px < MP && py < MP ? d.mask[py * MP + px] : 0;
     };
     // ربط الوجه بصاحبه: الشخص الذي يغطي قناعُه مركز الوجه (وليس مجرد صندوقه).
     // عند العناق يقع رأس المرأة داخل صندوق الرجل؛ القناع يفرّق بينهما.
@@ -273,7 +307,7 @@ const faceEllipse = (f) => {
 function buildMask(W, H, regions, dilate) {
   const m = cnv(W, H), mx = m.getContext("2d");
   if (regions.masks.length && regions.lb) {
-    const P = 160, u = new Uint8Array(P * P);
+    const P = regions.lb.P || 160, ST = regions.lb.st || 4, u = new Uint8Array(P * P);
     for (const mk of regions.masks) for (let i = 0; i < u.length; i++) if (mk[i] > 0.5) u[i] = 1;
     // تمديد القناع (dilation) لتغطية الحواف والحركة
     let cur = u;
@@ -291,7 +325,7 @@ function buildMask(W, H, regions, dilate) {
     const { dx, dy, nw, nh } = regions.lb;
     mx.imageSmoothingEnabled = true;
     mx.filter = `blur(${Math.max(1, Math.round(Math.max(W, H) / 220))}px)`;
-    mx.drawImage(pc, dx / 4, dy / 4, nw / 4, nh / 4, 0, 0, W, H);
+    mx.drawImage(pc, dx / ST, dy / ST, nw / ST, nh / ST, 0, 0, W, H);
     mx.filter = "none";
   }
   mx.fillStyle = "#fff";
@@ -357,6 +391,8 @@ function schedule(msg) {
     pumpJobs();
   });
 }
+/** Run any other engine task in the image queue, so models never run concurrently. */
+function serialRun(fn) { return schedule({ kind: "task", fn }); }
 async function pumpJobs() {
   if (busy) return; busy = true;
   while (frameJobs.length || imageJobs.length) {
@@ -364,13 +400,17 @@ async function pumpJobs() {
     const j = useFrame ? frameJobs.shift() : imageJobs.shift();
     lastWasFrame = !!useFrame;
     const wait = performance.now() - j.t;
-    try { const r = await handleProcess(j.msg); r.wait = Math.round(wait); j.resolve(r); } catch (e) { j.reject(e); }
+    try {
+      if (j.msg.kind === "task") { j.resolve(await j.msg.fn()); continue; }
+      const r = await handleProcess(j.msg); r.wait = Math.round(wait); j.resolve(r);
+    } catch (e) { j.reject(e); }
   }
   busy = false;
 }
 
 async function handleProcess(msg) {
   const s = msg.settings, isVideo = msg.kind === "frame";
+  setModels(s.models);
   const key = !isVideo && msg.src.url ? msg.src.url + "|" + msg.skey : null;
   if (key && cache.has(key)) return { ...cache.get(key) };
   const t0 = performance.now();
@@ -384,7 +424,7 @@ async function handleProcess(msg) {
       out.action = "mask";
       const mw = Math.min(320, W), mh = Math.round(H * mw / W);
       const sc = mw / W;
-      const rs = { masks: regions.masks, lb: regions.lb && { dx: regions.lb.dx, dy: regions.lb.dy, nw: regions.lb.nw, nh: regions.lb.nh },
+      const rs = { masks: regions.masks, lb: regions.lb && { ...regions.lb },
                    ellipses: regions.ellipses.map(([a, b, c, d]) => [a * sc, b * sc, c * sc * 1.15, d * sc * 1.15]) };
       out.mask = await toDataURL(buildMask(mw, mh, rs, 3), "image/png");
     } else {
@@ -404,9 +444,49 @@ async function handleProcess(msg) {
   return { ...out };
 }
 
+// ------------------------------------------------------------------ faces for labelling + model checks
+async function handleFaces(msg) {
+  setModels(msg.models);
+  const bmp = await loadBitmap(msg.src, 2048);
+  const faces = await runFaces(bmp, msg.thr || 0.45, true);
+  const out = { ok: true, w: bmp.width, h: bmp.height,
+    faces: faces.map((f) => ({ box: f.box, score: f.score, pFemale: f.pFemale, crop: f.crop })) };
+  bmp.close();
+  return out;
+}
+
+const EXPECT = {
+  person: { size: 640, check: (outs) => outs.length >= 2 && outs[0].dims.length === 3 && outs[1].dims.length === 4 && outs[0].dims[1] > 4 + outs[1].dims[1] },
+  face:   { size: 640, check: (outs) => outs.length === 9 },
+  gender: { size: 96,  check: (outs) => outs[0].dims[outs[0].dims.length - 1] >= 2 },
+  nudity: { size: 320, check: (outs) => outs[0].dims.length === 3 && outs[0].dims[1] === 22 },
+};
+/** Load a model and run it once on a blank input of the slot's shape; reports whether it fits the slot. */
+async function validateModel(id, slot) {
+  const buf = await modelBytes(id);
+  if (!buf) return { ok: false, error: "الملف غير موجود" };
+  const meta = onnxMetadata(buf).satter;
+  let sess;
+  try { sess = await ort.InferenceSession.create(buf, { executionProviders: ["wasm"] }); }
+  catch (e) { return { ok: false, error: "ليس نموذج ONNX صالحًا: " + (e.message || e) }; }
+  try {
+    const S = inputSize(sess, EXPECT[slot].size);
+    const t = new ort.Tensor("float32", new Float32Array(3 * S * S), [1, 3, S, S]);
+    const r = await sess.run({ [sess.inputNames[0]]: t });
+    const outs = sess.outputNames.map((n) => r[n]);
+    const ok = EXPECT[slot].check(outs);
+    return { ok, meta, input: [1, 3, S, S], outputs: outs.map((o) => o.dims),
+             error: ok ? null : "شكل مخرجات النموذج لا يناسب خانة «" + slot + "»" };
+  } catch (e) { return { ok: false, meta, error: "فشل التشغيل التجريبي: " + (e.message || e) }; }
+  finally { sess.release && sess.release(); }
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (!msg || msg.target !== "engine") return;
-  if (msg.type === "status") { getProviders().then(() => reply({ ok: true, backend, models: Object.keys(sessions) })); return true; }
+  if (msg.type === "status") { getProviders().then(() => reply({ ok: true, backend, models: Object.keys(sessions), current })); return true; }
+  if (msg.type === "faces") { serialRun(() => handleFaces(msg)).then(reply, (e) => reply({ ok: false, error: String(e && e.message || e) })); return true; }
+  if (msg.type === "validateModel") { serialRun(() => validateModel(msg.id, msg.slot)).then(reply, (e) => reply({ ok: false, error: String(e && e.message || e) })); return true; }
+  if (msg.type === "dropModel") { const p = sessions[msg.id]; delete sessions[msg.id]; if (p) p.then((x) => x.release && x.release()).catch(() => {}); cache.clear(); reply({ ok: true }); return; }
   if (msg.type === "clearCache") { cache.clear(); reply({ ok: true }); return; }
   if (msg.type === "process") {
     schedule(msg).then(reply, (e) => reply({ ok: false, error: String(e && e.message || e), backend }));

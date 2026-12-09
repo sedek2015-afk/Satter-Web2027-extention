@@ -20,6 +20,8 @@ var SATR_DEFAULTS = {
   videoFps: 6,            // معدل تحليل الفيديو (إطار/ث)
   lagWholeMs: 700,        // إذا تجاوز زمن تحليل الإطار هذا، يُغطّى الإطار كاملًا
   disabledSites: [],
+  // النموذج المختار لكل خانة: builtin:* (مضمّن) أو extra:* (منزّل) أو user:* (مستورد/مدرَّب)
+  models: { person: "builtin:yolo11n-seg", face: "builtin:det_500m", gender: "builtin:genderage", nudity: "builtin:nudenet320n" },
   pinHash: "",
 };
 
