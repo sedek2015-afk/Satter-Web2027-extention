@@ -33,10 +33,14 @@ async def run_preset(p, name, override, report):
     page = await ctx.new_page()
     await page.goto("http://localhost:8765/index.html")
     t0 = time.time(); n = 0; total = await page.evaluate("document.images.length")
+    # the extension only analyses images near the viewport (like a reader scrolling), so scroll through the page
+    step = 0
     while time.time() - t0 < 600:   # CI has no GPU: WASM on a shared CPU is slow
         n = await page.evaluate("document.querySelectorAll('img[data-satr-ok]').length")
         if n >= total: break
-        await asyncio.sleep(2)
+        await page.evaluate("(y) => window.scrollTo(0, y)", step * 500); step = (step + 1) % 12
+        await asyncio.sleep(3)
+    await page.evaluate("window.scrollTo(0, 0)")
     await asyncio.sleep(8)
     hidden_imgs = await page.evaluate("""[...document.images].map(i => ({name: i.closest('figure').querySelector('figcaption').textContent,
         replaced: i.src.startsWith('blob:'), whole: i.hasAttribute('data-satr-whole')}))""")
